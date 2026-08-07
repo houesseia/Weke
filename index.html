@@ -1,0 +1,540 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wêkè — Réseau social éphémère</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #1e293b; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; }
+  header h1 { font-size: 1.1rem; font-weight: 600; }
+  header h1 span { color: #38bdf8; }
+  .status { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: #334155; }
+  .status.connected { background: #14532d; color: #86efac; }
+  .status.connecting { background: #78350f; color: #fde68a; }
+  .status.idle { background: #1e293b; color: #94a3b8; }
+
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* Écran d'accueil : pseudo */
+  #login { align-items: center; justify-content: center; background: #0f172a; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; width: 340px; }
+  .card h2 { margin-bottom: 8px; }
+  .card p { color: #94a3b8; font-size: .9rem; margin-bottom: 20px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: .8rem; color: #94a3b8; margin-bottom: 6px; }
+  .field input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: .95rem; }
+  .field input:focus { outline: none; border-color: #38bdf8; }
+  .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; background: #38bdf8; color: #082f49; font-weight: 700; font-size: .95rem; cursor: pointer; }
+  .btn:hover { background: #0ea5e9; }
+  .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+  .btn.ghost { background: transparent; border: 1px solid #334155; color: #e2e8f0; font-weight: 600; }
+  .btn.ghost:disabled { opacity: .5; }
+  .btn.danger { background: #dc2626; color: #fff; }
+  .hint { font-size: .75rem; color: #64748b; margin-top: 12px; line-height: 1.4; }
+
+  /* Conversation */
+  #chat { height: 100%; }
+  .chatbar { background: #1e293b; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #334155; }
+  .chatbar .peer { font-size: .9rem; }
+  .chatbar .peer small { display: block; color: #94a3b8; font-size: .75rem; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 12px; font-size: .92rem; word-wrap: break-word; }
+  .msg.mine { align-self: flex-end; background: #0ea5e9; color: #082f49; }
+  .msg.theirs { align-self: flex-start; background: #334155; color: #e2e8f0; }
+  .msg .meta { display: block; font-size: .68rem; opacity: .7; margin-top: 4px; }
+  .msg img.preview { max-width: 240px; max-height: 240px; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .msg audio { max-width: 240px; display: block; margin-bottom: 4px; }
+  .msg .filechip { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,0,0,.2); padding: 6px 10px; border-radius: 8px; }
+  .msg .filechip a { color: #bae6fd; }
+
+  .inputbar { background: #1e293b; border-top: 1px solid #334155; padding: 10px 16px; display: flex; gap: 8px; align-items: center; }
+  .inputbar input[type="text"] { flex: 1; padding: 11px 14px; border-radius: 999px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: .95rem; }
+  .inputbar input[type="text"]:focus { outline: none; border-color: #38bdf8; }
+  .iconbtn { width: 42px; height: 42px; border-radius: 50%; border: none; background: #334155; color: #e2e8f0; font-size: 1.1rem; cursor: pointer; flex-shrink: 0; }
+  .iconbtn:hover { background: #475569; }
+  .iconbtn.primary { background: #38bdf8; color: #082f49; }
+  #attach { display: none; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #334155; padding: 10px 18px; border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ================= ÉCRAN 1 : pseudo ================= -->
+<div id="login" class="screen active">
+  <div class="card">
+    <h2>Wêkè</h2>
+    <p>Réseau social éphémère. Aucune donnée n'est stockée : dès que les deux appareils se déconnectent, tout disparaît.</p>
+    <div class="field">
+      <label for="pseudo">Votre pseudo</label>
+      <input type="text" id="pseudo" placeholder="Ex : doudedji" autocomplete="off">
+    </div>
+    <button class="btn" id="btnEnter">Entrer dans Wêkè</button>
+    <div class="hint">Un pseudo simple, sans mot de passe. Pour vous connecter à quelqu'un, partagez-lui votre nom.</div>
+  </div>
+</div>
+
+<!-- ================= ÉCRAN 2 : conversation ================= -->
+<div id="chat" class="screen">
+  <div class="chatbar">
+    <div class="peer">
+      <strong>Wêkè</strong>
+      <small id="lblConnected">Non connecté</small>
+    </div>
+    <span id="statusBadge" class="status idle">En attente</span>
+    <span style="flex:1"></span>
+    <button class="btn ghost" id="btnConnecter" style="width:auto;padding:8px 14px;">🔗 Se connecter à</button>
+    <button class="btn ghost" id="btnCall" disabled title="Bientôt disponible" style="width:auto;padding:8px 14px;">📞 Appeler</button>
+    <button class="btn danger" id="btnQuit" style="width:auto;padding:8px 14px;">Quitter</button>
+  </div>
+  <div id="messages"></div>
+  <div class="inputbar">
+    <input type="file" id="attach" multiple>
+    <button class="iconbtn" id="btnAttach" title="Joindre un fichier / image / son">📎</button>
+    <input type="text" id="msgInput" placeholder="Écrire un message en Gbékoun..." autocomplete="off">
+    <button class="iconbtn primary" id="btnSend">➤</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+
+// ============================================================
+// CONFIGURATION — MODIFIEZ CES DEUX LIGNES AVEC VOTRE PROJET
+// Supabase dédié à Wêkè (signalisation uniquement, jamais de contenu)
+// ============================================================
+const SUPABASE_URL  = "https://vyqmxldorszgiqkuptat.supabase.co";
+const SUPABASE_KEY  = "sb_publishable_P-XYP4TBMHoTLgb0ev2eRw_bBX6_5pl";
+
+// ============================================================
+// TODO: brancher ici le système HouessèIA pour la traduction instantanée
+// entre langues, une fois ce système lui-même opérationnel.
+function traduireMessage(texte, langueCible) {
+  return texte; // pas de traduction pour l'instant, retourne le texte tel quel
+}
+
+// ============================================================
+// ÉTAT
+// ============================================================
+let monPseudo = null;
+let peer = null;           // RTCPeerConnection
+let dataChannel = null;    // RTCDataChannel
+let messagesEcran = [];    // uniquement en mémoire, jamais sauvegardé
+let sb = null;             // client Supabase (variable interne "sb" pour éviter tout conflit)
+let channel = null;        // canal Supabase Realtime pour la signalisation
+let peerNom = null;
+let iceEnAttente = [];     // candidats ICE reçus avant le setRemoteDescription
+let suisInitiateur = false; // vrai si c'est moi qui ai lancé l'appel (et donc qui relance les reconnexions)
+let dernierPong = 0;        // dernier signe de vie reçu du téléphone / du PC
+let ticTac = null;          // minuteur du battement de cœur (keep-alive)
+let tentativesReco = 0;     // nombre de tentatives de reconnexion automatique
+
+const $ = id => document.getElementById(id);
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2500); };
+
+// ——— Battement de cœur : garde le tunnel ouvert + détecte la coupure ———
+const TAMPON = 3000,      // intervalle entre deux « pings » (3 s)
+      SEUIL_MORT = 12000; // considéré déconnecté si aucun «pong » depuis 12 s
+function demarrerHeartbeat() {
+  arreterHeartbeat();
+  dernierPong = Date.now();
+  tic();
+  ticTac = setInterval(tic, TAMPON);
+}
+function tic() {
+  // Détecter une coupure silencieuse
+  if (dataChannel && dataChannel.readyState === 'open' && Date.now() - dernierPong > SEUIL_MORT) {
+    rompreConnexion('Coupure détectée');
+    return;
+  }
+  // Envoyer un petit « ping » de maintien si le canal est ouvert
+  if (dataChannel && dataChannel.readyState === 'open') {
+    try { dataChannel.send(JSON.stringify({ type: 'ping' })); } catch (e) {}
+  }
+}
+function arreterHeartbeat() { if (ticTac) { clearInterval(ticTac); ticTac = null; } }
+
+// ============================================================
+// AFFICHAGE DES MESSAGES (mémoire RAM uniquement)
+// ============================================================
+function afficherMessage(texte, meta, moi) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (moi ? 'mine' : 'theirs');
+
+  // Prise en charge des fichiers encodés: type + données b64
+  if (texte.startsWith('FILE:')) {
+    const fichier = JSON.parse(texte.slice(5));
+    if (fichier.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.className = 'preview';
+      img.src = 'data:' + fichier.type + ';base64,' + fichier.data;
+      div.appendChild(img);
+    } else if (fichier.type.startsWith('audio/')) {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = 'data:' + fichier.type + ';base64,' + fichier.data;
+      div.appendChild(audio);
+    } else {
+      const chip = document.createElement('span');
+      chip.className = 'filechip';
+      chip.innerHTML = '📄 <a download href="data:' + fichier.type + ';base64,' + fichier.data + '">' + fichier.nom + '</a> (' + formatTaille(fichier.taille) + ')';
+      div.appendChild(chip);
+    }
+  } else {
+    div.textContent = texte;
+  }
+  const m = document.createElement('span');
+  m.className = 'meta';
+  m.textContent = meta;
+  div.appendChild(m);
+
+  $('messages').appendChild(div);
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+
+function formatTaille(o) {
+  if (o > 1048576) return (o/1048576).toFixed(1) + ' Mo';
+  if (o > 1024) return (o/1024).toFixed(0) + ' Ko';
+  return o + ' o';
+}
+
+// ============================================================
+// ÉTAPE 2 — CONNEXION WebRTC + signalisation Supabase Realtime
+// ============================================================
+
+function setStatus(etat, texte) {
+  const badge = $('statusBadge');
+  badge.className = 'status ' + etat;
+  badge.textContent = texte;
+}
+
+// Bouton Appeler : visible mais désactivé (prévu pour plus tard)
+$('btnCall').disabled = true;
+$('btnCall').title = 'Bientôt disponible';
+
+// ——— Connexion à Supabase (signalisation uniquement) ———
+function initSupabase() {
+  if (SUPABASE_URL.startsWith('COLLEZ_ICI')) {
+    toast('⚠ Configuration Supabase manquante : renseignez SUPABASE_URL et SUPABASE_KEY dans le code.');
+    return false;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  return true;
+}
+
+// ——— Écoute des signaux entrants ———
+function ecouterSignaux() {
+  channel = sb
+    .channel('signalisation-wk')
+    .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'signalisation', filter: 'target=eq.' + monPseudo },
+        payload => traiterSignal(payload.new))
+    .subscribe();
+  // Recharge les signaux déjà présents à notre arrivée (évite de rater
+  // une demande envoyée avant notre connexion) puis les traite.
+  relireSignauxExistants();
+}
+
+async function relireSignauxExistants() {
+  try {
+    const { data } = await sb
+      .from('signalisation')
+      .select('*')
+      .eq('target', monPseudo)
+      .order('id', { ascending: true });
+    (data || []).forEach(s => traiterSignal(s));
+  } catch (e) { console.warn('Relire signaux', e); }
+}
+
+async function traiterSignal(signal) {
+  if (signal.sender === monPseudo) return; // ignorer ses propres signaux
+
+  if (signal.type === 'offer') {
+    await recevoirOffre(signal);
+  } else if (signal.type === 'answer') {
+    await appliquerReponse(signal);
+  } else if (signal.type === 'ice') {
+    await ajouterCandidat(signal);
+  }
+}
+
+// ——— Création de la connexion WebRTC ———
+function creerConnexion() {
+  const config = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]};
+  peer = new RTCPeerConnection(config);
+  peer.onicecandidate = e => {
+    if (e.candidate) envoyerSignal('ice', e.candidate.toJSON());
+  };
+  peer.onconnectionstatechange = () => {
+    if (peer.connectionState === 'connected') {
+      setStatus('connected', 'Connecté 🔗');
+      $('lblConnected').textContent = 'Connecté à ' + (peerNom || 'inconnu');
+    } else if (peer.connectionState === 'failed' ||
+               peer.connectionState === 'disconnected' ||
+               peer.connectionState === 'closed') {
+      rompreConnexion('Connexion perdue');
+    }
+  };
+  return peer;
+}
+
+function creerDataChannel() {
+  dataChannel = peer.createDataChannel('wk-data');
+  configurerDataChannel();
+}
+
+function configurerDataChannel() {
+  dataChannel.onopen = () => {
+    setStatus('connected', 'Connecté 🔗');
+    toast('Connexion établie');
+    tentativesReco = 0; // réinitialise le compteur après une bonne connexion
+    demarrerHeartbeat();
+  };
+  dataChannel.onmessage = e => {
+    let donnees;
+    try { donnees = JSON.parse(e.data); } catch (err) { return; }
+    if (donnees.type === 'pong') {
+      dernierPong = Date.now();
+      return;
+    }
+    if (donnees.type === 'ping') {
+      dernierPong = Date.now();
+      try { dataChannel.send(JSON.stringify({ type: 'pong' })); } catch (e) {}
+      return;
+    }
+    const texte = donnees.texte;
+    if (texte && texte.startsWith('FILE:')) {
+      afficherMessage(texte, (peerNom || 'Lui') + ' · ' + new Date().toLocaleTimeString(), false);
+    } else if (texte) {
+      afficherMessage(traduireMessage(texte, 'fr'), (peerNom || 'Lui') + ' · ' + new Date().toLocaleTimeString(), false);
+    }
+  };
+  dataChannel.onclose = () => { rompreConnexion('Connexion fermée'); };
+  dataChannel.onerror = () => { rompreConnexion('Erreur de connexion'); };
+}
+
+// ——— Détection d'une coupure + reconnexion automatique ———
+function rompreConnexion(raison) {
+  arreterHeartbeat();
+  const nom = peerNom || 'l\'autre';
+  try { if (dataChannel) dataChannel.close(); } catch (e) {}
+  try { if (peer) peer.close(); } catch (e) {}
+  peer = null; dataChannel = null;
+  setStatus('idle', 'Déconnecté');
+  $('lblConnected').textContent = 'Non connecté';
+  toast('Connexion perdue — tentative de reconnexion…');
+  purgerSignalisation();
+
+  // Seul celui qui a lancé l'appel d'origine relance automatiquement,
+  // sinon les deux appareils s'appelleraient en boucle.
+  if (suisInitiateur && tentativesReco < 3) {
+    tentativesReco++;
+    setStatus('connecting', 'Reconnexion (' + tentativesReco + '/3)…');
+    const delai = [3000, 6000, 12000][tentativesReco - 1] || 12000;
+    setTimeout(() => {
+      if (!peer && suisInitiateur && tentativesReco <= 3) {
+        majAppelant();
+      }
+    }, delai);
+  } else if (!suisInitiateur) {
+    setStatus('connecting', 'En attente de reconnexion…');
+  }
+}
+
+async function majAppelant() {
+  if (dataChannel && dataChannel.readyState === 'open') return; // déjà reconnecté
+  setStatus('connecting', 'Reconnexion (' + tentativesReco + '/3)…');
+  await purgerSignalisation();
+  const cible = peerNom;
+  if (!cible) return;
+  peer = creerConnexion();
+  creerDataChannel();
+  try {
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    await envoyerSignal('offer', offer);
+  } catch (e) { console.warn('Échec reconnexion', e); }
+}
+
+// ——— Émission des signaux vers Supabase ———
+async function envoyerSignal(type, payload) {
+  const { error } = await sb
+    .from('signalisation')
+    .insert({ sender: monPseudo, target: peerNom || 'destinataire', type, payload });
+  if (error) console.error('Envoi signal', error);
+}
+
+// ——— Purge de la table de signalisation (rien ne doit rester) ———
+async function purgerSignalisation() {
+  try {
+    // Supprime les signaux présents pour ce pseudo, qu'il soit cible ou émetteur.
+    // La politique RLS "suppression" (créée dans Supabase) autorise ces DELETEs.
+    await sb.from('signalisation').delete().eq('target', monPseudo);
+    await sb.from('signalisation').delete().eq('sender', monPseudo);
+    await sb.from('signalisation').delete().eq('target', peerNom || 'xxx');
+    await sb.from('signalisation').delete().eq('sender', peerNom || 'xxx');
+  } catch (e) { console.warn('Purge signalisation', e); }
+}
+
+// ——— Initiateur (celui qui appelle) ———
+async function lancerConnexion() {
+  suisInitiateur = true;
+  tentativesReco = 0;
+  peer = creerConnexion();
+  creerDataChannel();
+  const offer = await peer.createOffer();
+  await peer.setLocalDescription(offer);
+  await envoyerSignal('offer', offer);
+  setStatus('connecting', 'Appel en cours…');
+  toast('Offre envoyée — en attente de la réponse');
+}
+
+// ——— Récepteur (celui qui reçoit l'offre) ———
+async function recevoirOffre(signal) {
+  // Ignore les offres en double quand on est déjà connecté à ce correspondant
+  if (dataChannel && dataChannel.readyState === 'open' && peerNom === signal.sender) return;
+  suisInitiateur = false;
+  peerNom = signal.sender;
+  setStatus('connecting', 'Appel entrant de ' + peerNom + '…');
+  peer = creerConnexion();
+  peer.ondatachannel = e => {
+    dataChannel = e.channel;
+    configurerDataChannel();
+  };
+  await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));
+  // Applique le délai des candidats ICE arrivés en avance
+  while (iceEnAttente.length) {
+    const c = iceEnAttente.shift();
+    try { await peer.addIceCandidate(c); } catch (e) {}
+  }
+  const answer = await peer.createAnswer();
+  await peer.setLocalDescription(answer);
+  await envoyerSignal('answer', answer);
+  toast('Connexion en cours avec ' + peerNom);
+}
+
+// ——— Application de la réponse (initiateur) ———
+async function appliquerReponse(signal) {
+  peerNom = signal.sender;
+  await peer.setRemoteDescription(new RTCSessionDescription(signal.payload));
+}
+
+// ——— Ajout d'un candidat ICE ———
+async function ajouterCandidat(signal) {
+  try {
+    if (peer && peer.remoteDescription && peer.remoteDescription.type) {
+      await peer.addIceCandidate(new RTCIceCandidate(signal.payload));
+    } else {
+      // La description distante n'est pas encore définie : on met en file
+      iceEnAttente.push(new RTCIceCandidate(signal.payload));
+    }
+  } catch (e) { /* candidat invalide ou trop tard, sans conséquence */ }
+}
+
+// ============================================================
+// ACTIONS UTILISATEUR
+// ============================================================
+
+function normaliserPseudo(p) {
+  // minuscules, sans espaces ni caractères spéciaux : sûr pour le filtre Supabase
+  return p.trim().toLowerCase().replace(/[^a-z0-9éèêëàâîïôûùüç]/gi, '').slice(0, 20);
+}
+
+// ——— Entrée dans Wêkè ———
+$('btnEnter').addEventListener('click', entrerDansWekè);
+$('pseudo').addEventListener('keydown', e => { if (e.key === 'Enter') entrerDansWekè(); });
+
+function entrerDansWekè() {
+  const p = normaliserPseudo($('pseudo').value);
+  if (!p) { toast('Choisissez un pseudo'); return; }
+  if (!initSupabase()) return;
+  monPseudo = p;
+  $('login').classList.remove('active');
+  $('chat').classList.add('active');
+  ecouterSignaux();
+  purgerSignalisation(); // nettoie les éventuels résidus d'une session précédente
+  setStatus('idle', 'Prêt — partagez votre pseudo pour qu\'on vous appelle');
+  $('lblConnected').textContent = 'Votre pseudo : ' + monPseudo;
+  afficherMessage('Bienvenue sur Wêkè ! Pour vous connecter : l\'autre appareil tape votre pseudo (' + monPseudo + ') dans « Se connecter à ».', '', true);
+  toast('Vous êtes en ligne comme ' + monPseudo);
+}
+
+// ——— Se connecter à quelqu'un ———
+$('btnConnecter').addEventListener('click', seConnecterA);
+
+function seConnecterA() {
+  const target = prompt('Pseudo de l\'autre appareil à appeler :', '');
+  if (!target) return;
+  const norm = normaliserPseudo(target);
+  if (!norm) { toast('Pseudo invalide'); return; }
+  peerNom = norm;
+  lancerConnexion();
+}
+
+// ——— Envoi texte ———
+$('btnSend').addEventListener('click', envoyerTexte);
+$('msgInput').addEventListener('keydown', e => { if (e.key === 'Enter') envoyerTexte(); });
+
+function envoyerTexte() {
+  const texte = $('msgInput').value.trim();
+  if (!texte) return;
+  if (!dataChannel || dataChannel.readyState !== 'open') { toast('Pas encore connecté'); return; }
+  dataChannel.send(JSON.stringify({ texte }));
+  afficherMessage(traduireMessage(texte, 'fr'), 'Moi · ' + new Date().toLocaleTimeString(), true);
+  $('msgInput').value = '';
+}
+
+// ——— Envoi de fichiers (image / document / son) ———
+$('btnAttach').addEventListener('click', () => $('attach').click());
+$('attach').addEventListener('change', e => {
+  const fichiers = Array.from(e.target.files);
+  fichiers.forEach(envoyerFichier);
+  e.target.value = '';
+});
+
+function envoyerFichier(fichier) {
+  if (!dataChannel || dataChannel.readyState !== 'open') { toast('Pas encore connecté'); return; }
+  if (fichier.size > 30 * 1024 * 1024) { toast('Fichier trop gros (30 Mo max)'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const data = reader.result.split(',')[1]; // base64
+    const payload = JSON.stringify({
+      texte: 'FILE:' + JSON.stringify({ nom: fichier.name, type: fichier.type, taille: fichier.size, data })
+    });
+    dataChannel.send(payload);
+    afficherMessage('FILE:' + JSON.stringify({ nom: fichier.name, type: fichier.type, taille: fichier.size, data }), 'Moi · ' + new Date().toLocaleTimeString(), true);
+  };
+  reader.readAsDataURL(fichier);
+}
+
+// ——— Quitter : tout est purgé, rien ne reste ———
+$('btnQuit').addEventListener('click', () => {
+  arreterHeartbeat();
+  if (dataChannel) { try { dataChannel.close(); } catch(e){} }
+  if (peer) { try { peer.close(); } catch(e){} }
+  if (channel) { try { sb.removeChannel(channel); } catch(e){} }
+  purgerSignalisation().finally(() => {
+    dataChannel = null; peer = null; peerNom = null;
+    suisInitiateur = false; tentativesReco = 0;
+    $('messages').innerHTML = '';
+    $('chat').classList.remove('active');
+    $('login').classList.add('active');
+    toast('Déconnecté. Aucune donnée n\'a été conservée.');
+  });
+});
+
+// Bouton Appeler = pour de futurs appels vocaux (désactivé)
+$('btnCall').addEventListener('click', () => toast('Appels vocaux : bientôt disponible'));
+
+</script>
+</body>
+</html>
